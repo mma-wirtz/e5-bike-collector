@@ -1,46 +1,62 @@
+
 # E5 · Bike collector
 
-Members: **A** = (name, GitHub user) · **B** = (name, GitHub user)
+Proxecto colaborativo de Sistemas de Big Data (UD2) para a recollida, almacenamento e análise de datos do sistema de bicicletas públicas BiciCoruña.
 
-Project board: (link) · Merged pull requests: (link to the Pull requests tab with the filter `is:pr is:merged`)
+O obxectivo é construír un recolector automático de datos mediante Python, PostgreSQL e Docker, así como realizar consultas analíticas empregando SQL, CTE e funcións de xanela.
 
-## 1. How to run
+## Integrantes
 
-(Steps to start PostgreSQL and the collector with Docker, and to run the notebooks. Someone who has never seen the project must be able to follow them.)
+- **Persoa A:** Marta Mariño ([mma-wirtz](https://github.com/mma-wirtz)).
+- **Persoa B:** Aroa Torres ([aroat-iabd](https://github.com/aroat-iabd)).
 
-## 2. The feed
+## Seguimento do proxecto
 
-(From `notebooks/E5_explore_feed.ipynb`: the table of fields, number of stations, `ttl`.)
+- [Taboleiro do proxecto](https://github.com/users/mma-wirtz/projects/1/views/1)
+- [Issues](https://github.com/mma-wirtz/e5-bike-collector/issues)
+- [Pull requests integradas](https://github.com/mma-wirtz/e5-bike-collector/pulls?q=is%3Apr+is%3Amerged)
 
-## 3. Tables
+## 1. Instrucións de execución
 
-(The tables of `schema.sql` and **why** you chose the primary key of `station_status`.)
+(Pendente: pasos para iniciar PostgreSQL e o recolector mediante Docker e executar os notebooks.)
+
+## 2. Fonte de datos GBFS
+
+(Pendente: exploración da fonte de datos, táboa de campos, número de estacións e significado do `ttl`, a partir de `notebooks/E5_explore_feed.ipynb`.)
+
+## 3. Deseño das táboas
+
+(Pendente: descrición das táboas definidas en `schema.sql` e xustificación da clave primaria de `station_status`.)
 
 ## 4. Docker
 
-(How the collector runs in Docker, what happens after an error or a reboot, where the data and the log are.)
+(Pendente: funcionamento do recolector en Docker, recuperación ante erros ou reinicios, persistencia dos datos e localización do log.)
 
-## 5. 24-hour check
+## 5. Comprobación de 24 horas
 
-(The query that counts snapshots per hour, its result as a table, and the explanation of any hour with fewer rows than expected. The end of the log is in `logs/collector_sample.log`.)
+(Pendente: consulta que contabiliza as capturas por hora, táboa de resultados e explicación das posibles interrupcións na recollida de datos.)
 
-## 6. Analysis
+As últimas 50 liñas do log gardaranse en `logs/collector_sample.log`.
 
-(One or two lines per question with the main result. The queries are in `sql/` and the results in `notebooks/E5_analysis.ipynb`.)
+## 6. Análise dos datos
 
-## 7. Use of AI
+(Pendente: interpretación dos resultados de cada consulta analítica.)
 
-(Tools you used, for what, and how you checked the results.)
+As consultas estarán dispoñibles no directorio `sql/` e os seus resultados no notebook `notebooks/E5_analysis.ipynb`.
 
-## 8. Evidence
+## 7. Uso de IA
 
-| Item | Where it can be seen |
+(Pendente: ferramentas de intelixencia artificial empregadas, finalidade do seu uso e comprobación dos resultados.)
+
+## 8. Evidencias
+
+| Criterio | Onde se pode comprobar |
 |---|---|
-| Feed explored | Section 2 · [E5_explore_feed.ipynb](notebooks/E5_explore_feed.ipynb) |
-| Tables and primary key | [schema.sql](schema.sql) · section 3 |
-| Collector | [collector.py](collector.py) · [collector_sample.log](logs/collector_sample.log) |
-| Docker | Section 4 |
-| 24 hours of collection | Section 5 |
-| Idempotent load | [E5_analysis.ipynb](notebooks/E5_analysis.ipynb), section 1 |
-| Questions 1–8 | [sql/](sql/) · [E5_analysis.ipynb](notebooks/E5_analysis.ipynb), section 2 |
-| Collaboration | (link to the board) · (link to the merged pull requests) |
+| Exploración da fonte de datos | Apartado 2 · [E5_explore_feed.ipynb](notebooks/E5_explore_feed.ipynb) |
+| Deseño das táboas e claves primarias | [schema.sql](schema.sql) · Apartado 3 |
+| Funcionamento do recolector | [collector.py](collector.py) · [collector_sample.log](logs/collector_sample.log) |
+| Docker | Apartado 4 |
+| Recollida de datos durante 24 horas | Apartado 5 |
+| Carga idempotente dos datos | [E5_analysis.ipynb](notebooks/E5_analysis.ipynb) · Apartado 1 |
+| Consultas SQL: preguntas 1–8 | [sql/](sql/) · [E5_analysis.ipynb](notebooks/E5_analysis.ipynb) · Apartado 2 |
+| Colaboración | [Taboleiro do proxecto](https://github.com/users/mma-wirtz/projects/1/views/1) · [Pull requests integradas](https://github.com/mma-wirtz/e5-bike-collector/pulls?q=is%3Apr+is%3Amerged) |
