@@ -47,9 +47,94 @@ O obxectivo é construír un recolector automático de datos mediante Python, Po
   - All files return `ttl: 0`, yet `station_status` updates every 60 seconds simultaneously across all 79 stations (every station shares the exact same `last_reported` timestamp).
   - In 25 out of 79 stations, `num_bikes_available + num_docks_available` is less than `capacity`, indicating disabled bikes or blocked docks not exposed in the summary counts.
 
+
 ## 3. Deseño das táboas
 
-(Pendente: descrición das táboas definidas en `schema.sql` e xustificación da clave primaria de `station_status`.)
+A estrutura da base de datos está definida no ficheiro [schema.sql](schema.sql), empregando PostgreSQL 16.
+
+### 3.1. Táboa stations
+
+Almacena a información de cada estación do sistema BiciCoruña.
+
+| Campo | Tipo de dato | Restricións |
+|---|---|---|
+| `station_id` | TEXT | Clave primaria |
+| `name` | TEXT | NOT NULL |
+| `lat` | DOUBLE PRECISION | NOT NULL |
+| `lon` | DOUBLE PRECISION | NOT NULL |
+| `capacity` | INTEGER | NOT NULL, CHECK (capacity >= 0) |
+
+Utilízase TEXT para o identificador da estación porque, durante a exploración da fonte GBFS, comprobouse que os identificadores reais son cadeas hexadecimais.
+
+### 3.2. Táboa station_status
+
+Almacena o histórico do estado de cada estación ao longo do tempo.
+
+| Campo | Tipo de dato | Restricións |
+|---|---|---|
+| `station_id` | TEXT | Clave primaria composta e clave foránea |
+| `last_reported` | TIMESTAMPTZ | Clave primaria composta |
+| `num_bikes_available` | INTEGER | NOT NULL, CHECK (valor >= 0) |
+| `num_docks_available` | INTEGER | NOT NULL, CHECK (valor >= 0) |
+| `is_renting` | BOOLEAN | NOT NULL |
+| `is_returning` | BOOLEAN | NOT NULL |
+
+O campo `last_reported` almacénase como TIMESTAMPTZ para representar correctamente os instantes temporais independentemente da zona horaria.
+
+### 3.3. Xustificación da clave primaria
+
+A táboa `station_status` emprega unha clave primaria composta:
+
+```sql
+PRIMARY KEY (station_id, last_reported)
+```
+
+Esta combinación permite identificar de maneira única cada captura do estado dunha estación.
+
+Se empregásemos unicamente `station_id`, non poderiamos almacenar diferentes estados dunha mesma estación ao longo do tempo. Se empregásemos unicamente `last_reported`, non poderiamos almacenar os estados de varias estacións no mesmo instante.
+
+A clave primaria composta permite manter o histórico e evitar capturas duplicadas. O recolector poderá empregar `ON CONFLICT DO NOTHING` para ignorar os rexistros repetidos.
+
+Ademais, establécese unha relación un a moitos (1:N) entre `stations` e `station_status` mediante unha clave foránea, garantindo que cada estado pertence a unha estación existente.
+
+### 3.4. Integridade dos datos
+
+Engadíronse restricións `NOT NULL` nos campos obrigatorios e restricións `CHECK` para impedir valores negativos nas capacidades e nas cantidades de bicicletas e ancoraxes dispoñibles.
+
+Non se esixe que a suma de bicicletas dispoñibles e ancoraxes libres coincida coa capacidade total, xa que durante a exploración da fonte GBFS observáronse estacións nas que esta condición non se cumpre.
+
+### 3.5. Probas de funcionamento
+
+Iniciouse unicamente o servizo de PostgreSQL:
+
+```bash
+docker compose up -d db
+```
+
+Executouse o esquema dúas veces mediante:
+
+```bash
+docker compose exec -T db psql -U bikes -d bikes -v ON_ERROR_STOP=1 < schema.sql
+```
+
+A primeira execución creou as dúas táboas. Na segunda execución, PostgreSQL indicou que as táboas xa existían e omitiu a súa creación, confirmando a idempotencia do esquema.
+
+Posteriormente realizáronse as seguintes probas con datos ficticios:
+
+| Proba | Resultado obtido |
+|---|---|
+| Primeira execución do esquema | Creación correcta das dúas táboas |
+| Segunda execución do esquema | Sen erros, táboas existentes conservadas |
+| Inserción de dous estados dunha estación | 2 rexistros almacenados |
+| Inserción dunha captura duplicada | INSERT 0 0, mantéñense os 2 rexistros |
+| Inserción do estado dunha estación inexistente | Rexeitada pola clave foránea |
+| Inserción dunha cantidade negativa de bicicletas | Rexeitada pola restrición CHECK |
+| Comprobación da zona horaria | Conversión correcta do instante a UTC |
+| Limpeza dos datos de proba | 0 rexistros en ambas as táboas |
+
+Todas as probas realizáronse dentro dunha transacción, empregando `SAVEPOINT` para recuperar a transacción tras os erros provocados intencionadamente e `ROLLBACK` para eliminar os datos ficticios.
+
+Deste xeito, as táboas quedan preparadas para a recollida de datos reais de BiciCoruña.
 
 ## 4. Docker
 
