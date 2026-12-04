@@ -16,9 +16,131 @@ O obxectivo é construír un recolector automático de datos mediante Python, Po
 - [Issues](https://github.com/mma-wirtz/e5-bike-collector/issues)
 - [Pull requests integradas](https://github.com/mma-wirtz/e5-bike-collector/pulls?q=is%3Apr+is%3Amerged)
 
+
 ## 1. Instrucións de execución
 
-(Pendente: pasos para iniciar PostgreSQL e o recolector mediante Docker e executar os notebooks.)
+### 1.1. Requisitos previos
+
+Para executar o proxecto é necesario dispoñer das seguintes ferramentas:
+
+- Git.
+- Python 3.
+- Docker e Docker Compose.
+- Jupyter Notebook.
+
+### 1.2. Preparación do contorno
+
+Clonar o repositorio:
+
+```bash
+git clone https://github.com/mma-wirtz/e5-bike-collector.git
+cd e5-bike-collector
+```
+
+Crear e activar un contorno virtual de Python:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Instalar as dependencias do proxecto:
+
+```bash
+pip install -r requirements.txt
+```
+
+### 1.3. Preparación dos datos de mostra
+
+Os ficheiros CSV proporcionados polo profesor non están incluídos no repositorio, xa que o directorio `data/` está excluído mediante `.gitignore`.
+
+É necesario crear este directorio e incorporar os seguintes ficheiros de `E5_starter.zip`:
+
+- `data/stations_sample.csv`
+- `data/station_status_sample.csv`
+
+### 1.4. Inicio de PostgreSQL
+
+Iniciar o servizo da base de datos:
+
+```bash
+docker compose up -d db
+```
+
+Comprobar que PostgreSQL acepta conexións:
+
+```bash
+docker compose exec db pg_isready -U bikes -d bikes
+```
+
+Crear as táboas definidas en `schema.sql`:
+
+```bash
+docker compose exec -T db psql -U bikes -d bikes -v ON_ERROR_STOP=1 < schema.sql
+```
+
+A configuración da base de datos é a seguinte:
+
+| Parámetro | Valor |
+|---|---|
+| Sistema xestor | PostgreSQL 16 |
+| Servidor local | localhost |
+| Porto | 5432 |
+| Base de datos | bikes |
+| Usuario | bikes |
+| Contrasinal de desenvolvemento | bikes |
+
+### 1.5. Execución do recolector
+
+Unha vez completada a implementación de `collector.py`, poderanse iniciar ambos os servizos mediante:
+
+```bash
+docker compose up -d --build
+```
+
+Comprobar o estado dos servizos:
+
+```bash
+docker compose ps
+```
+
+Consultar os rexistros do recolector:
+
+```bash
+docker compose logs -f collector
+```
+
+O recolector consultará a fonte GBFS cada 300 segundos por defecto, respectando o TTL da API.
+
+### 1.6. Execución dos notebooks
+
+Co contorno virtual activado, iniciar Jupyter desde o directorio dos notebooks:
+
+```bash
+cd notebooks
+jupyter notebook
+```
+
+O proxecto dispón de dous notebooks:
+
+- `E5_explore_feed.ipynb`: exploración da fonte de datos GBFS.
+- `E5_analysis.ipynb`: carga dos datos de mostra e execución das consultas SQL.
+
+Para executar o notebook de análise é necesario que PostgreSQL estea en funcionamento e que os ficheiros CSV estean dispoñibles no directorio `data/`.
+
+Unha vez completadas as tarefas de análise, os notebooks poderán executarse de principio a fin mediante Restart & Run All.
+
+### 1.7. Deter os servizos
+
+Desde o directorio raíz do proxecto, executar:
+
+```bash
+docker compose down
+```
+
+Os datos almacenados en PostgreSQL consérvanse no volume persistente `pgdata`.
+
+Non se debe empregar `docker compose down -v` se se desexa conservar o histórico de datos recollidos.
 
 ## 2. Fonte de datos GBFS
 
