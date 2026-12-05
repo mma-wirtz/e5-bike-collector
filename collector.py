@@ -8,6 +8,8 @@ import requests
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from datetime import datetime, timezone
+
 
 BASE_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger("collector")
@@ -210,10 +212,76 @@ def inicializar():
             time.sleep(RETRY_SECONDS)
 
 
+def recoller_estado(engine, url):
+    """Descarga station_status, insire sen duplicados e devolve (recibidas, inseridas, ttl)."""
+    datos = obter_json(url)
+    ttl = datos.get("ttl", 0) or 0
+    estacions = datos["data"]["stations"]
+
+    consulta = text("""
+        INSERT INTO station_status (
+            station_id, last_reported, num_bikes_available,
+            num_docks_available, is_renting, is_returning
+        )
+        VALUES (
+            :station_id, to_timestamp(:last_reported), :num_bikes_available,
+            :num_docks_available, :is_renting, :is_returning
+        )
+        ON CONFLICT (station_id, last_reported) DO NOTHING;
+    """)
+
+    rexistros = [
+        {
+            "station_id": str(est["station_id"]),
+            "last_reported": est["last_reported"],
+            "num_bikes_available": est["num_bikes_available"],
+            "num_docks_available": est["num_docks_available"],
+            "is_renting": bool(est["is_renting"]),
+            "is_returning": bool(est["is_returning"]),
+        }
+        for est in estacions
+    ]
+
+    inseridas = 0
+    if rexistros:
+        with engine.begin() as conn:
+            res = conn.execute(consulta, rexistros)
+            inseridas = res.rowcount
+
+    return len(estacions), inseridas, ttl
+
+
 def main():
     engine, feeds, every_seconds = inicializar()
+    ultima_actualizacion_estacions = time.monotonic()
 
-    # O ciclo periódico de recollida implementarase na issue #6.
+    while True:
+        recibidas = 0
+        inseridas = 0
+        erros = 0
+        ttl = 0
+
+        try:
+            # Actualizar estacións unha vez cada hora (3600 segundos)
+            if time.monotonic() - ultima_actualizacion_estacions >= 3600:
+                actualizar_estacions(engine, feeds["station_information"])
+                ultima_actualizacion_estacions = time.monotonic()
+
+            recibidas, inseridas, ttl = recoller_estado(engine, feeds["station_status"])
+
+        except Exception as erro:
+            erros = 1
+            logger.error("Erro na rolda: %s", erro)
+
+        logger.info(
+            "Rolda completada | recibidas: %s | inseridas: %s | erros: %s",
+            recibidas,
+            inseridas,
+            erros
+        )
+
+        espera = max(every_seconds, ttl)
+        time.sleep(espera)
 
 
 if __name__ == "__main__":
