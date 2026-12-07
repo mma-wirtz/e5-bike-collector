@@ -260,13 +260,183 @@ Deste xeito, as táboas quedan preparadas para a recollida de datos reais de Bic
 
 ## 4. Docker
 
-(Pendente: funcionamento do recolector en Docker, recuperación ante erros ou reinicios, persistencia dos datos e localización do log.)
+### 4.1. Configuración dos servizos
+
+O proxecto emprega Docker Compose para executar dous servizos independentes:
+
+| Servizo | Imaxe | Función |
+|---|---|---|
+| `db` | `postgres:16` | Almacenamento dos datos das estacións e do seu histórico |
+| `collector` | Python 3.12-slim | Recollida periódica dos datos da fonte GBFS |
+
+O recolector comunícase con PostgreSQL mediante a rede interna de Docker Compose, utilizando o nome do servizo `db` como servidor da base de datos.
+
+A configuración do recolector realízase mediante as variables de contorno `GBFS_URL`, `DATABASE_URL` e `EVERY_SECONDS`, establecendo un intervalo de recollida de 300 segundos.
+
+### 4.2. Execución e supervisión
+
+Para construír a imaxe do recolector e iniciar ambos os servizos:
+
+```bash
+docker compose up -d --build
+```
+
+Para comprobar o estado dos contedores:
+
+```bash
+docker compose ps
+```
+
+Para consultar a actividade do recolector:
+
+```bash
+docker compose logs -f collector
+```
+
+### 4.3. Tolerancia a erros e recuperación
+
+Ambos os servizos dispoñen da política de reinicio `unless-stopped`, que permite reinicialos automaticamente ante unha parada inesperada, sempre que non fosen detidos manualmente.
+
+O recolector agarda a que PostgreSQL estea dispoñible antes de comezar a recollida. Ante erros de conexión coa API ou coa base de datos, rexistra a incidencia no log e continúa realizando novos intentos.
+
+Durante as probas co servidor GBFS simulado comprobouse a recuperación do recolector tras unha interrupción do servizo.
+
+Durante a recollida de datos reais tamén se produciron dous erros de conexión coa API, tras os cales o recolector continuou funcionando sen intervención manual.
+
+### 4.4. Persistencia dos datos
+
+PostgreSQL utiliza o volume persistente `pgdata`, que permite conservar os datos independentemente do ciclo de vida dos contedores.
+
+Tras finalizar a recollida, detivéronse ambos os servizos mediante:
+
+```bash
+docker compose stop
+```
+
+Posteriormente apagouse completamente o ordenador e volveuse iniciar unicamente PostgreSQL:
+
+```bash
+docker compose up -d db
+```
+
+Comprobouse que os 22.831 rexistros das 79 estacións seguían almacenados correctamente, confirmando a persistencia dos datos.
+
+Non se debe executar `docker compose down -v`, xa que eliminaría o volume e os datos almacenados.
+
+### 4.5. Rexistro de actividade
+
+O recolector almacena a súa actividade no ficheiro `logs/collector.log` mediante un volume vinculado ao sistema de ficheiros local.
+
+Cada rolda rexistra o número de estados recibidos, os rexistros inseridos e os erros producidos.
+
+Como evidencia do funcionamento, inclúense as últimas 50 liñas do log no ficheiro [collector_sample.log](logs/collector_sample.log).
 
 ## 5. Comprobación de 24 horas
 
-(Pendente: consulta que contabiliza as capturas por hora, táboa de resultados e explicación das posibles interrupcións na recollida de datos.)
+### 5.1. Período de recollida
 
-As últimas 50 liñas do log gardaranse en `logs/collector_sample.log`.
+Realizouse unha recollida continua de datos reais de BiciCoruña mediante Docker Compose durante máis de 24 horas.
+
+| Indicador | Resultado |
+|---|---|
+| Inicio do recolector (UTC) | 05/12/2026 ás 23:33:57 |
+| Última rolda (UTC) | 06/12/2026 ás 23:40:40 |
+| Tempo de funcionamento | 24 horas, 6 minutos e 43 segundos |
+| Intervalo configurado | 300 segundos |
+| Estacións monitorizadas | 79 |
+| Roldas executadas | 290 |
+| Roldas completadas sen erros | 288 |
+| Roldas con erros | 2 |
+| Porcentaxe de éxito | 99,31 % |
+| Rexistros da recollida continua | 22.752 |
+| Rexistros da proba inicial | 79 |
+| Rexistros totais almacenados | 22.831 |
+
+Antes da recollida continua realizouse unha proba inicial na tarde do 5 de decembro, na que se almacenaron 79 rexistros adicionais.
+
+### 5.2. Consulta de capturas por hora
+
+Para comprobar a distribución temporal dos datos almacenados empregouse a seguinte consulta SQL:
+
+```sql
+SELECT
+    DATE_TRUNC('hour', last_reported) AS hora_utc,
+    COUNT(*) AS rexistros,
+    COUNT(DISTINCT last_reported) AS capturas
+FROM station_status
+GROUP BY 1
+ORDER BY 1;
+```
+
+A consulta agrupa os rexistros por hora segundo a marca temporal proporcionada pola fonte GBFS.
+
+Nunha hora completa espéranse aproximadamente 12 roldas de recollida, equivalentes a 948 rexistros para as 79 estacións monitorizadas.
+
+### 5.3. Resultados da recollida
+
+Todas as horas da seguinte táboa están expresadas en UTC.
+
+| Data | Hora | Rexistros | Marcas temporais distintas |
+|---|---:|---:|---:|
+| 05/12/2026 | 14:00 | 79 | 1 |
+| 05/12/2026 | 23:00 | 474 | 6 |
+| 06/12/2026 | 00:00 | 948 | 12 |
+| 06/12/2026 | 01:00 | 948 | 12 |
+| 06/12/2026 | 02:00 | 948 | 12 |
+| 06/12/2026 | 03:00 | 948 | 12 |
+| 06/12/2026 | 04:00 | 948 | 12 |
+| 06/12/2026 | 05:00 | 948 | 12 |
+| 06/12/2026 | 06:00 | 948 | 12 |
+| 06/12/2026 | 07:00 | 948 | 12 |
+| 06/12/2026 | 08:00 | 948 | 13 |
+| 06/12/2026 | 09:00 | 869 | 11 |
+| 06/12/2026 | 10:00 | 869 | 11 |
+| 06/12/2026 | 11:00 | 948 | 12 |
+| 06/12/2026 | 12:00 | 948 | 12 |
+| 06/12/2026 | 13:00 | 948 | 12 |
+| 06/12/2026 | 14:00 | 948 | 12 |
+| 06/12/2026 | 15:00 | 948 | 12 |
+| 06/12/2026 | 16:00 | 948 | 12 |
+| 06/12/2026 | 17:00 | 948 | 12 |
+| 06/12/2026 | 18:00 | 948 | 12 |
+| 06/12/2026 | 19:00 | 948 | 12 |
+| 06/12/2026 | 20:00 | 948 | 12 |
+| 06/12/2026 | 21:00 | 869 | 11 |
+| 06/12/2026 | 22:00 | 948 | 12 |
+| 06/12/2026 | 23:00 | 711 | 9 |
+| **Total** | | **22.831** | **290** |
+
+O número de marcas temporais distintas non equivale necesariamente ao número de roldas executadas, xa que `last_reported` representa o instante comunicado pola fonte GBFS e non o instante no que o recolector realiza a petición.
+
+### 5.4. Análise das interrupcións
+
+Durante a recollida continua detectáronse dúas incidencias de conexión coa API:
+
+| Data e hora (UTC) | Incidencia |
+|---|---|
+| 06/12/2026 ás 09:34:43 | Timeout na petición a `station_information.json`. |
+| 06/12/2026 ás 10:35:00 | Timeout na petición a `station_status.json`. |
+
+En ambos os casos, o recolector rexistrou o erro e continuou funcionando automaticamente nas seguintes roldas, sen necesidade de intervención manual.
+
+As diferenzas observadas na distribución dos rexistros por hora explícanse do seguinte xeito:
+
+- A captura das 14:00 do 5 de decembro corresponde á proba inicial.
+- As horas inicial e final da recollida continua presentan menos rexistros por tratarse de horas incompletas.
+- Ás 08:00 aparecen 13 marcas temporais distintas, aínda que o recolector realizou 12 roldas e almacenou os 948 rexistros esperados.
+- Durante as horas das 09:00 e das 10:00 producíronse os dous erros de conexión indicados anteriormente.
+- Ás 10:00 executáronse 11 roldas en lugar das 12 habituais. A duración das peticións e dos intentos de conexión pode desprazar progresivamente os instantes de execución.
+- Ás 21:00, o log confirma que se realizaron 12 roldas correctas, con 79 insercións en cada unha. Polo tanto, os 869 rexistros agrupados nesa hora non corresponden a unha rolda fallida, senón a unha diferenza na distribución temporal dos datos segundo `last_reported`. O log non permite identificar a correspondencia exacta entre cada rolda e cada marca temporal da API.
+
+### 5.5. Conclusións
+
+A proba confirma que o recolector é capaz de funcionar durante máis de 24 horas, almacenar datos periodicamente e recuperarse ante erros de conexión sen deter o servizo.
+
+Das 290 roldas executadas durante a recollida continua, 288 finalizaron correctamente, cunha taxa de éxito do 99,31 %.
+
+Finalmente, comprobouse que os 22.831 rexistros almacenados permanecían dispoñibles tras deter os contedores, apagar o ordenador e iniciar novamente PostgreSQL.
+
+As últimas 50 liñas do log están dispoñibles en [logs/collector_sample.log](logs/collector_sample.log).
 
 ## 6. Análise dos datos
 
