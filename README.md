@@ -440,13 +440,31 @@ As últimas 50 liñas do log están dispoñibles en [logs/collector_sample.log](
 
 ## 6. Análise dos datos
 
-(Pendente: interpretación dos resultados de cada consulta analítica.)
+Os resultados completos e as consultas están dispoñibles no directorio [sql/](sql/) e no notebook [E5_analysis.ipynb](notebooks/E5_analysis.ipynb).
 
-As consultas estarán dispoñibles no directorio `sql/` e os seus resultados no notebook `notebooks/E5_analysis.ipynb`.
+### 6.1. Carga idempotente dos datos de mostra
+
+Para preparar os datos da semana de proba (do 6 ao 12 de abril de 2026) empregouse unha táboa intermedia sen restricións (`staging_status`) e volcáronse os rexistros á táboa final `sample_status` mediante `INSERT ... ON CONFLICT (station_id, last_reported) DO NOTHING`. Deste xeito, filtráronse os 40 rexistros duplicados do CSV (almacenando 49.740 filas únicas de 25 estacións) e garantiuse que unha segunda execución insira 0 filas.
+
+### 6.2. Resultados das consultas analíticas
+
+- **Q1. Último estado (`q1_latest_status.sql`):** *(Pendente: Persoa A)*
+- **Q2. Estacións baleiras con maior frecuencia (`q2_often_empty.sql`):** *(Pendente: Persoa A)*
+- **Q3. Maior descenso en 5 minutos (`q3_biggest_drop.sql`):** *(Pendente: Persoa A)*
+- **Q4. Perfil horario diario (`q4_daily_profile.sql`):** *(Pendente: Persoa A)*
+- **Q5. Media móbil por filas e por tempo (`q5_moving_average.sql`):** Comparando `ROWS BETWEEN 11 PRECEDING` fronte a `RANGE BETWEEN INTERVAL '1 hour' PRECEDING` na estación 1 arredor das 14:00 do 9 de abril, obsérvase o efecto dun oco na recollida: `ROWS` fai sempre a media das últimas 12 filas físicas (arrastrando datos de máis dunha hora atrás), mentres que `RANGE` calcula estritamente a media das capturas dentro da ventá real de 60 minutos.
+- **Q6. Interrupcións na recollida (`q6_gaps.sql`):** Mediante `LAG` detectouse unha única interrupción superior a 10 minutos na semana de mostra, ocorrida o 9 de abril entre as 12:55:00 UTC e as 15:00:00 UTC (2 horas e 5 minutos).
+- **Q7. Veces que cada estación quedou baleira (`q7_emptied.sql`):** Contando con `LAG` unicamente as transicións de `> 0` a `0` bicicletas e ordenando con `RANK`, Agra do Orzán lidera con 72 baleirados, seguida de Riazor (66) e Elviña (64).
+- **Q8a. Pregunta propia da Persoa A (`q8a_own_question.sql`):** *(Pendente: Persoa A)*
+- **Q8b. Pregunta propia da Persoa B (`q8b_own_question.sql`):** Analizando os datos reais recollidos en `station_status` mediante `LAG` (ignorando ocos > 10 minutos) e `RANK`, as estacións con maior rotación total de bicicletas son Puerta Real (265 movementos), Plaza De Pontevedra (239) e Obelisco (236), o que coincide con puntos céntricos e nodos de conexión de alta demanda.
 
 ## 7. Uso de IA
 
-(Pendente: ferramentas de intelixencia artificial empregadas, finalidade do seu uso e comprobación dos resultados.)
+- **Persoa B (Aroa Torres):** Empregouse **Gemini** como apoio durante o desenvolvemento para:
+  - Revisar e depurar consultas SQL con funcións de xanela (`LAG`, `RANK`, `AVG ... OVER` con `ROWS` e `RANGE`) e CTEs, así como a carga idempotente mediante táboa `staging` e `ON CONFLICT DO NOTHING`.
+  - Resolver incidencias co contorno de Docker Compose, PostgreSQL e a importación de volcados SQL desde PowerShell.
+  
+- **Persoa A (Marta Mariño):** *(Pendente: completar pola Persoa A)*
 
 ## 8. Evidencias
 

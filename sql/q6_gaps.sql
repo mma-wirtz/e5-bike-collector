@@ -1,7 +1,7 @@
 -- Q6. Gaps
 -- Question: The periods when the collector stored nothing for more than ten minutes, with start, end and duration.
 -- Use: LAG. Table: sample_status.
--- Comment: There is a single collection outage longer than 10 minutes during the sample week, occurring on 9 April from 12:55:00 UTC to 15:00:00 UTC and lasting 2 hours and 5 minutes.
+-- Comment: Hai unha única interrupción na recollida de máis de 10 minutos durante a semana de mostra, que ocorre o 9 de abril desde as 12:55:00 UTC ata as 15:00:00 UTC e dura 2 horas e 5 minutos.
 
 WITH capture_times AS (
     SELECT DISTINCT last_reported

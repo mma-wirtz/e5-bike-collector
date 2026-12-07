@@ -1,7 +1,7 @@
 -- Q7. Emptied
 -- Question: How many times each station became empty (bikes in the previous snapshot, none in the current one), ranked.
 -- Use: LAG and a ranking function. Table: sample_status.
--- Comment: Using LAG partitioned by station, we count only transitions from >0 to 0 bikes (ignoring consecutive empty snapshots). Agra do Orzán (station 6) emptied the most times (72), followed by Riazor (66) and Elviña (64), with ties handled by RANK.
+-- Comment: Usando LAG particionado por estación, contamos só as transicións de >0 a 0 bicicletas (ignorando capturas baleiras consecutivas). Agra do Orzán (estación 6) baleirouse o maior número de veces (72), seguida de Riazor (66) e Elviña (64), cos empates xestionados mediante RANK.
 
 WITH transitions AS (
     SELECT

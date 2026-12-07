@@ -1,7 +1,7 @@
 -- Q8b. Own question of member B (individual)
 -- Question: Which five stations had the highest total bike turnover (sum of absolute changes in available bikes between consecutive valid snapshots)?
 -- Use: LAG (to compare consecutive snapshots per station and ignore gaps longer than 10 minutes) and RANK (to rank stations by total turnover including ties). Table: station_status.
--- Comment: Station Puerta Real had the highest turnover with 265 bike movements, followed by Plaza De Pontevedra, which makes sense because they are located near transit hubs / high-demand areas
+-- Comment: A estación Puerta Real tivo a maior rotación con 265 movementos de bicicletas, seguida de Plaza De Pontevedra (239) e Obelisco (236), o que ten sentido porque están situadas preto de nodos de transporte e zonas de alta demanda.
 WITH diffs AS (
     SELECT
         station_id,

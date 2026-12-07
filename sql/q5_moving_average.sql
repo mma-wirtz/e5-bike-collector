@@ -1,7 +1,7 @@
 -- Q5. Moving average
 -- Question: For station 1, the average number of bikes in the last hour at each moment, by rows (ROWS) and by time (RANGE), around 9 April at 14:00.
 -- Use: AVG ... OVER with ROWS and with RANGE. Explain the difference in the comment. Table: sample_status.
--- Comment: Around 14:00 on 9 April there is a data gap where snapshots are missing. ROWS BETWEEN 11 PRECEDING AND CURRENT ROW always averages the last 12 physical rows (pulling older data from more than an hour ago), whereas RANGE BETWEEN INTERVAL '1 hour' PRECEDING AND CURRENT ROW strictly averages only the snapshots whose timestamp falls within the actual 60-minute window.
+-- Comment: Arredor das 14:00 do 9 de abril hai un oco nos datos no que faltan capturas. ROWS BETWEEN 11 PRECEDING AND CURRENT ROW fai sempre a media das últimas 12 filas físicas (collendo datos antigos de hai máis dunha hora), mentres que RANGE BETWEEN INTERVAL '1 hour' PRECEDING AND CURRENT ROW fai estritamente a media só das capturas cuxa marca de tempo cae dentro da ventá real de 60 minutos.
 
 WITH moving AS (
     SELECT
