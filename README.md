@@ -1,4 +1,3 @@
-
 # E5 · Bike collector
 
 Proxecto colaborativo de Sistemas de Big Data (UD2) para a recollida, almacenamento e análise de datos do sistema de bicicletas públicas BiciCoruña.
@@ -92,7 +91,7 @@ A configuración da base de datos é a seguinte:
 
 ### 1.5. Execución do recolector
 
-Unha vez completada a implementación de `collector.py`, poderanse iniciar ambos os servizos mediante:
+Para iniciar ambos os servizos, executar:
 
 ```bash
 docker compose up -d --build
@@ -128,7 +127,7 @@ O proxecto dispón de dous notebooks:
 
 Para executar o notebook de análise é necesario que PostgreSQL estea en funcionamento e que os ficheiros CSV estean dispoñibles no directorio `data/`.
 
-Unha vez completadas as tarefas de análise, os notebooks poderán executarse de principio a fin mediante Restart & Run All.
+O notebook de análise pode executarse de principio a fin mediante Restart & Run All. As preguntas Q8a e Q8b precisan, ademais, datos reais nas táboas `stations` e `station_status`, obtidos mediante o recolector. Os resultados da recollida do proxecto quedan gardados nas saídas do notebook; os datos brutos non se publican no repositorio.
 
 ### 1.7. Deter os servizos
 
@@ -144,31 +143,31 @@ Non se debe empregar `docker compose down -v` se se desexa conservar o históric
 
 ## 2. Fonte de datos GBFS
 
-| Field | File | Meaning | Stored in |
+A exploración da fonte de datos está documentada no notebook [E5_explore_feed.ipynb](notebooks/E5_explore_feed.ipynb). As URL de `station_information` e `station_status` descóbrense a partir do índice `gbfs.json`, sen fixar manualmente as URL de cada ficheiro.
+
+| Campo | Ficheiro | Significado | Almacenado en |
 |---|---|---|---|
-| `station_id` | both | Unique hexadecimal identifier of the station | `stations`, `station_status` |
-| `name` | `station_information` | Public name of the station | `stations` |
-| `lat` | `station_information` | Latitude coordinate | `stations` |
-| `lon` | `station_information` | Longitude coordinate | `stations` |
-| `capacity` | `station_information` | Total number of docks at the station | `stations` |
-| `address` | `station_information` | Street address of the station | Not stored |
-| `post_code` | `station_information` | Postal code (can be null) | Not stored |
-| `rental_methods` | `station_information` | Accepted payment/unlock methods | Not stored |
-| `rental_uris` | `station_information` | Deep links for mobile apps | Not stored |
-| `last_reported` | `station_status` | Unix timestamp when the station status was reported | `station_status` |
-| `num_bikes_available` | `station_status` | Number of functional bikes available for rent | `station_status` |
-| `num_docks_available` | `station_status` | Number of free functional docks available for return | `station_status` |
-| `is_renting` | `station_status` | Whether the station is currently renting bikes (`1`/`0`) | `station_status` |
-| `is_returning` | `station_status` | Whether the station is currently accepting bike returns (`1`/`0`) | `station_status` |
-| `is_installed` | `station_status` | Whether the station is physically installed on the street | Not stored |
-| `vehicle_types_available` | `station_status` | Breakdown of available bikes by vehicle type | Not stored |
+| `station_id` | Ambos | Identificador hexadecimal único da estación | `stations`, `station_status` |
+| `name` | `station_information` | Nome público da estación | `stations` |
+| `lat` | `station_information` | Coordenada de latitude | `stations` |
+| `lon` | `station_information` | Coordenada de lonxitude | `stations` |
+| `capacity` | `station_information` | Número total de ancoraxes da estación | `stations` |
+| `address` | `station_information` | Enderezo da estación | Non almacenado |
+| `post_code` | `station_information` | Código postal (pode ser nulo) | Non almacenado |
+| `rental_methods` | `station_information` | Métodos de pagamento ou desbloqueo aceptados | Non almacenado |
+| `rental_uris` | `station_information` | Ligazóns directas ás aplicacións móbiles | Non almacenado |
+| `last_reported` | `station_status` | Marca temporal Unix do estado comunicado pola estación | `station_status` |
+| `num_bikes_available` | `station_status` | Número de bicicletas operativas dispoñibles para alugar | `station_status` |
+| `num_docks_available` | `station_status` | Número de ancoraxes operativas libres para devolucións | `station_status` |
+| `is_renting` | `station_status` | Indica se a estación permite o alugueiro (`1`/`0`) | `station_status` |
+| `is_returning` | `station_status` | Indica se a estación admite devolucións (`1`/`0`) | `station_status` |
+| `is_installed` | `station_status` | Indica se a estación está instalada fisicamente | Non almacenado |
+| `vehicle_types_available` | `station_status` | Desagregación das bicicletas dispoñibles por tipo de vehículo | Non almacenado |
 
-- **Number of stations:** 79
-- **`ttl`:** `0` seconds in all feed files (the feed updates every 60 seconds, and the collector uses `max(EVERY_SECONDS, ttl)` = 300s).
-- **Anything surprising:**
-  - All files return `ttl: 0`, yet `station_status` updates every 60 seconds simultaneously across all 79 stations (every station shares the exact same `last_reported` timestamp).
-  - In 25 out of 79 stations, `num_bikes_available + num_docks_available` is less than `capacity`, indicating disabled bikes or blocked docks not exposed in the summary counts.
-
+- **Número de estacións:** 79.
+- **`ttl`:** 0 segundos nos ficheiros explorados. Observouse unha actualización aproximadamente cada 60 segundos. O recolector emprega `max(EVERY_SECONDS, ttl)`, que coa configuración actual equivale a 300 segundos.
+- **Observacións:** durante a exploración, as 79 estacións compartían a mesma marca temporal `last_reported`. Na recollida prolongada observáronse tamén marcas temporais non coincidentes (apartado 5).
+- En 25 das 79 estacións observouse que `num_bikes_available + num_docks_available` era inferior a `capacity`. Isto podería deberse a bicicletas ou ancoraxes non operativas, aínda que non se pode determinar a causa exacta só con estes campos.
 
 ## 3. Deseño das táboas
 
@@ -215,7 +214,7 @@ Esta combinación permite identificar de maneira única cada captura do estado d
 
 Se empregásemos unicamente `station_id`, non poderiamos almacenar diferentes estados dunha mesma estación ao longo do tempo. Se empregásemos unicamente `last_reported`, non poderiamos almacenar os estados de varias estacións no mesmo instante.
 
-A clave primaria composta permite manter o histórico e evitar capturas duplicadas. O recolector poderá empregar `ON CONFLICT DO NOTHING` para ignorar os rexistros repetidos.
+A clave primaria composta permite manter o histórico e evitar capturas duplicadas. O recolector emprega `ON CONFLICT DO NOTHING` para ignorar os rexistros repetidos.
 
 Ademais, establécese unha relación un a moitos (1:N) entre `stations` e `station_status` mediante unha clave foránea, garantindo que cada estado pertence a unha estación existente.
 
@@ -360,7 +359,7 @@ Para comprobar a distribución temporal dos datos almacenados empregouse a segui
 
 ```sql
 SELECT
-    DATE_TRUNC('hour', last_reported) AS hora_utc,
+    DATE_TRUNC('hour', last_reported AT TIME ZONE 'UTC') AS hora_utc,
     COUNT(*) AS rexistros,
     COUNT(DISTINCT last_reported) AS capturas
 FROM station_status
@@ -448,23 +447,34 @@ Para preparar os datos da semana de proba (do 6 ao 12 de abril de 2026) empregou
 
 ### 6.2. Resultados das consultas analíticas
 
-- **Q1. Último estado (`q1_latest_status.sql`):** *(Pendente: Persoa A)*
-- **Q2. Estacións baleiras con maior frecuencia (`q2_often_empty.sql`):** *(Pendente: Persoa A)*
-- **Q3. Maior descenso en 5 minutos (`q3_biggest_drop.sql`):** *(Pendente: Persoa A)*
-- **Q4. Perfil horario diario (`q4_daily_profile.sql`):** *(Pendente: Persoa A)*
+- **Q1. Último estado (`q1_latest_status.sql`):** Mediante `ROW_NUMBER()` seleccionouse a captura máis recente de cada estación. As 25 estacións teñen a súa última captura o 12 de abril ás 23:55 UTC. Obelisco, Ciudad Vieja, Oza e Os Mallos presentan unha ocupación do 100 %, mentres que cinco estacións están completamente baleiras.
+- **Q2. Estacións baleiras con maior frecuencia (`q2_often_empty.sql`):** A Falperra presenta a maior porcentaxe de capturas sen bicicletas (331 de 1.992; 16,62 %), seguida de Palexco (16,57 %), Cuatro Camiños (16,52 %), Agra do Orzán (15,86 %) e Eirís (15,76 %). `RANK()` asigna a mesma posición aos empates e salta as seguintes posicións; por iso poden aparecer máis de cinco estacións se hai un empate na quinta posición.
+- **Q3. Maior descenso en 5 minutos (`q3_biggest_drop.sql`):** Con `LAG()` comparáronse capturas da mesma estación separadas exactamente por cinco minutos. Os maiores descensos foron de catro bicicletas, en Elviña e Paseo das Pontes. Os outros tres descensos do resultado foron de tres bicicletas. O filtro temporal evita comparar capturas separadas por interrupcións.
+- **Q4. Perfil horario diario (`q4_daily_profile.sql`):** A dispoñibilidade media nos días laborables alcanza o mínimo ás 09:00 UTC (36,39 %) e o máximo ás 19:00 UTC (63,62 %). Nas fins de semana, o mínimo aparece ás 06:00 UTC (38,21 %) e o máximo ás 18:00 UTC (60,13 %). A consulta utiliza `EXTRACT` para distinguir as horas e os días da semana.
 - **Q5. Media móbil por filas e por tempo (`q5_moving_average.sql`):** Comparando `ROWS BETWEEN 11 PRECEDING` fronte a `RANGE BETWEEN INTERVAL '1 hour' PRECEDING` na estación 1 arredor das 14:00 do 9 de abril, obsérvase o efecto dun oco na recollida: `ROWS` fai sempre a media das últimas 12 filas físicas (arrastrando datos de máis dunha hora atrás), mentres que `RANGE` calcula estritamente a media das capturas dentro da ventá real de 60 minutos.
 - **Q6. Interrupcións na recollida (`q6_gaps.sql`):** Mediante `LAG` detectouse unha única interrupción superior a 10 minutos na semana de mostra, ocorrida o 9 de abril entre as 12:55:00 UTC e as 15:00:00 UTC (2 horas e 5 minutos).
 - **Q7. Veces que cada estación quedou baleira (`q7_emptied.sql`):** Contando con `LAG` unicamente as transicións de `> 0` a `0` bicicletas e ordenando con `RANK`, Agra do Orzán lidera con 72 baleirados, seguida de Riazor (66) e Elviña (64).
-- **Q8a. Pregunta propia da Persoa A (`q8a_own_question.sql`):** *(Pendente: Persoa A)*
-- **Q8b. Pregunta propia da Persoa B (`q8b_own_question.sql`):** Analizando os datos reais recollidos en `station_status` mediante `LAG` (ignorando ocos > 10 minutos) e `RANK`, as estacións con maior rotación total de bicicletas son Puerta Real (265 movementos), Plaza De Pontevedra (239) e Obelisco (236), o que coincide con puntos céntricos e nodos de conexión de alta demanda.
+- **Q8a. Pregunta propia da Persoa A (`q8a_own_question.sql`):** Mediante `LAG()`, `SUM() OVER`, `ROW_NUMBER()` e `RANK()` identificáronse e clasificáronse os períodos consecutivos observados sen bicicletas. Agrela I ocupa o primeiro posto con 569,83 minutos e 115 capturas consecutivas, seguida de Agrela II (514,82 minutos) e Sardiñeira-Intermodal (419,83 minutos). Os intervalos superiores a sete minutos separan os períodos. A duración calculada é a observada entre a primeira e a última captura baleira, non a duración real exacta da indispoñibilidade.
+- **Q8b. Pregunta propia da Persoa B (`q8b_own_question.sql`):** Analizando os datos reais recollidos en `station_status` mediante `LAG` (ignorando ocos > 10 minutos) e `RANK`, as estacións con maior variación absoluta acumulada de bicicletas dispoñibles son Puerta Real (265), Plaza De Pontevedra (239) e Obelisco (236). Esta medida aproxima a actividade observada, pero non representa necesariamente o número de viaxes ou movementos reais: entre dúas capturas poden producirse retiradas e devolucións que se compensen.
+
+### 6.3. Alcance dos datos e limitacións
+
+As preguntas Q1–Q7 empregan os datos de mostra proporcionados polo profesor. As preguntas Q8a e Q8b empregan a mesma recollida real de BiciCoruña realizada pola Persoa A entre o 5 e o 6 de decembro de 2026, incluída a captura da proba inicial. Para a consulta Q8b compartiuse unha copia dos datos de maneira privada coa Persoa B. Cada integrante elaborou e interpretou a súa propia consulta; non se trata de dúas recollidas independentes. Os datos brutos e os volcados SQL non se inclúen na entrega.
+
+Os resultados describen o período observado e non permiten xeneralizar o comportamento das estacións a outras semanas. As capturas periódicas tampouco permiten reconstruír todos os movementos individuais das bicicletas.
 
 ## 7. Uso de IA
 
 - **Persoa B (Aroa Torres):** Empregouse **Gemini** como apoio durante o desenvolvemento para:
   - Revisar e depurar consultas SQL con funcións de xanela (`LAG`, `RANK`, `AVG ... OVER` con `ROWS` e `RANGE`) e CTEs, así como a carga idempotente mediante táboa `staging` e `ON CONFLICT DO NOTHING`.
   - Resolver incidencias co contorno de Docker Compose, PostgreSQL e a importación de volcados SQL desde PowerShell.
-  
-- **Persoa A (Marta Mariño):** *(Pendente: completar pola Persoa A)*
+
+- **Persoa A (Marta Mariño):** Empregouse **ChatGPT** como ferramenta de apoio para:
+  - Comprender os requisitos, organizar as issues e revisar as pull requests.
+  - Deseñar e revisar o esquema de PostgreSQL, a inicialización do recolector en Python e as consultas SQL con CTE e funcións de xanela.
+  - Resolver incidencias con Docker Compose, Git e PostgreSQL, analizar os logs e preparar a documentación en galego.
+
+As ferramentas de IA empregáronse como apoio á comprensión, ao desenvolvemento, á depuración e á documentación. As integrantes executaron as consultas e as probas, comprobaron os resultados en PostgreSQL e nos notebooks e revisaron o código antes da súa integración. Non se consideraron válidas as propostas da IA sen comprobación. As limitacións das consultas e as interrupcións da recollida documentáronse nos apartados 5 e 6.
 
 ## 8. Evidencias
 
@@ -473,8 +483,9 @@ Para preparar os datos da semana de proba (do 6 ao 12 de abril de 2026) empregou
 | Exploración da fonte de datos | Apartado 2 · [E5_explore_feed.ipynb](notebooks/E5_explore_feed.ipynb) |
 | Deseño das táboas e claves primarias | [schema.sql](schema.sql) · Apartado 3 |
 | Funcionamento do recolector | [collector.py](collector.py) · [collector_sample.log](logs/collector_sample.log) |
-| Docker | Apartado 4 |
-| Recollida de datos durante 24 horas | Apartado 5 |
-| Carga idempotente dos datos | [E5_analysis.ipynb](notebooks/E5_analysis.ipynb) · Apartado 1 |
-| Consultas SQL: preguntas 1–8 | [sql/](sql/) · [E5_analysis.ipynb](notebooks/E5_analysis.ipynb) · Apartado 2 |
+| Docker | Apartado 4 · [docker-compose.yml](docker-compose.yml) · [Dockerfile](Dockerfile) |
+| Recollida de datos durante 24 horas | Apartado 5 · [collector_sample.log](logs/collector_sample.log) · [PR #21](https://github.com/mma-wirtz/e5-bike-collector/pull/21) |
+| Carga idempotente dos datos | [E5_analysis.ipynb](notebooks/E5_analysis.ipynb) · Sección 1 do notebook |
+| Consultas SQL: preguntas 1–7 | [sql/](sql/) · [E5_analysis.ipynb](notebooks/E5_analysis.ipynb), sección 2 · Apartado 6.2 |
+| Preguntas individuais | [Q8a](sql/q8a_own_question.sql) · [Q8b](sql/q8b_own_question.sql) · Apartados 6.2 e 6.3 |
 | Colaboración | [Taboleiro do proxecto](https://github.com/users/mma-wirtz/projects/1/views/1) · [Pull requests integradas](https://github.com/mma-wirtz/e5-bike-collector/pulls?q=is%3Apr+is%3Amerged) |
